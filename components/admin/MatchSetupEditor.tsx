@@ -4,25 +4,24 @@
  * components/admin/MatchSetupEditor.tsx
  * --------------------------------------------------------------------
  * Edit a game's core setup after creation - the attributes the create form sets
- * but nothing could change afterwards: match type (open / double XP / private),
- * min & max players, and the beginners-only cap. Writes matches directly via the
- * admin RLS update (is_admin() policy), same as MatchLocationEditor. Title, date,
- * pricing and location each have their own editor; this fills the rest.
+ * but nothing could change afterwards: match type (open / private), Double XP,
+ * game style, min & max players, and the beginners-only cap. Writes matches
+ * directly via the admin RLS update (is_admin() policy). Title, date, pricing and
+ * location each have their own editor; this fills the rest.
  *
- * Type is a composite of two columns: is_private + is_double_xp. Private games
- * are a direct booking, so they can't also be a public double-XP event or a
- * beginners game - picking Private clears both (mirrors CreateMatchForm).
+ * Double XP is an independent toggle (its own is_double_xp column), so any game -
+ * open or private - can be a Double XP event (mirrors CreateMatchForm). The
+ * beginners cap stays open-only; picking Private clears it.
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 
-type MatchType = "open" | "double_xp" | "private";
+type MatchType = "open" | "private";
 
 const TYPE_META: Record<MatchType, { label: string; hint: string }> = {
   open: { label: "Open match", hint: "Public. Players sign up; confirms for sign-off once it hits the minimum." },
-  double_xp: { label: "Double XP open match", hint: "Public open match where all XP is doubled." },
   private: { label: "Private booking", hint: "Not shown on the public games list - a direct booking." },
 };
 
@@ -39,9 +38,8 @@ const input =
   "h-11 w-full rounded-none border border-border-strong bg-bg-elevated px-3 text-sm text-text focus:border-accent focus:outline-none";
 const lbl = "mb-1.5 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-text-muted";
 
-function typeOf(isPrivate: boolean, isDoubleXp: boolean): MatchType {
-  if (isPrivate) return "private";
-  return isDoubleXp ? "double_xp" : "open";
+function typeOf(isPrivate: boolean): MatchType {
+  return isPrivate ? "private" : "open";
 }
 
 export function MatchSetupEditor({
@@ -66,7 +64,8 @@ export function MatchSetupEditor({
   const router = useRouter();
   const supabase = createClient();
 
-  const [matchType, setMatchType] = useState<MatchType>(typeOf(isPrivate, isDoubleXp));
+  const [matchType, setMatchType] = useState<MatchType>(typeOf(isPrivate));
+  const [doubleXp, setDoubleXp] = useState(isDoubleXp);
   const [styleVal, setStyleVal] = useState<GameStyle>(isGameStyle(gameStyle) ? gameStyle : "1v1_default");
   const [minVal, setMinVal] = useState(minPlayers != null ? String(minPlayers) : "");
   const [maxVal, setMaxVal] = useState(maxPlayers != null ? String(maxPlayers) : "");
@@ -93,7 +92,7 @@ export function MatchSetupEditor({
       .from("matches")
       .update({
         is_private: privateType,
-        is_double_xp: matchType === "double_xp",
+        is_double_xp: doubleXp,
         game_style: styleVal,
         min_players: minVal.trim() === "" ? null : Number(minVal),
         max_players: maxVal.trim() === "" ? null : Number(maxVal),
@@ -130,6 +129,19 @@ export function MatchSetupEditor({
             ))}
           </select>
           <p className="mt-1.5 text-[0.65rem] text-text-subtle">{TYPE_META[matchType].hint}</p>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <input
+              type="checkbox"
+              checked={doubleXp}
+              onChange={(e) => setDoubleXp(e.target.checked)}
+              className="h-4 w-4 accent-[color:var(--color-accent)]"
+            />
+            <span className="text-sm font-semibold text-text">Double XP event</span>
+          </label>
+          <p className="mt-1 text-[0.65rem] text-text-subtle">All XP earned in this game is doubled. Works for open or private games.</p>
         </div>
 
         <div>

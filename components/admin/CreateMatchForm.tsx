@@ -3,10 +3,10 @@
 /**
  * components/admin/CreateMatchForm.tsx
  * --------------------------------------------------------------------
- * Admin match creator. A type dropdown drives everything:
- *   open match          -> public, tentative (awaiting signups)
- *   double XP open match -> public, tentative, double XP
- *   private booking     -> not public, created already confirmed
+ * Admin match creator. A type dropdown + a Double XP toggle drive everything:
+ *   open match      -> public, tentative (awaiting signups)
+ *   private booking -> not public, created already confirmed
+ *   Double XP is a separate toggle, so ANY game (open or private) can double XP.
  * Setup order: type -> date (calendar) -> start time (30-min dropdown,
  * 08:00-21:00) -> end time (auto +3h, editable) -> title (auto from those,
  * editable). Inserts a matches row; match_code + created_by come from a DB
@@ -17,18 +17,13 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 
-type MatchType = "open" | "double_xp" | "private";
+type MatchType = "open" | "private";
 
 const TYPE_META: Record<MatchType, { label: string; title: string; hint: string }> = {
   open: {
     label: "Open match",
     title: "LaserOps Open Match",
     hint: "Public. Players sign up; confirms for your sign-off once it hits the minimum.",
-  },
-  double_xp: {
-    label: "Double XP open match",
-    title: "LaserOps Double XP Event",
-    hint: "Public open match where all XP is doubled.",
   },
   private: {
     label: "Private booking",
@@ -58,6 +53,7 @@ const addHours = (hhmm: string, hrs: number) => {
 export function CreateMatchForm() {
   const router = useRouter();
   const [matchType, setMatchType] = useState<MatchType>("open");
+  const [doubleXp, setDoubleXp] = useState(false);
   const [date, setDate] = useState("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
@@ -87,8 +83,8 @@ export function CreateMatchForm() {
   // the admin edits it.
   useEffect(() => {
     if (titleDirty) return;
-    setTitle(TYPE_META[matchType].title);
-  }, [matchType, titleDirty]);
+    setTitle(doubleXp && matchType === "open" ? "LaserOps Double XP Event" : TYPE_META[matchType].title);
+  }, [matchType, doubleXp, titleDirty]);
 
   // Default the price to the operator's normal per-player price (admin Pricing
   // & Sessions). Runs once on mount, before any admin edit.
@@ -147,7 +143,7 @@ export function CreateMatchForm() {
         price_eur: numOrNull(priceEur),
         pricing_mode: effectiveMode,
         deposit_eur: isPrivate ? numOrNull(depositEur) : null,
-        is_double_xp: matchType === "double_xp",
+        is_double_xp: doubleXp,
         is_private: isPrivate,
         is_beginner: !isPrivate && isBeginner,
         beginner_max_level: !isPrivate && isBeginner ? (Number(beginnerMaxLevel) || null) : null,
@@ -289,6 +285,14 @@ export function CreateMatchForm() {
           <div>
             <label className={lbl}>Max players (optional)</label>
             <input type="number" min="1" className={input} value={maxPlayers} onChange={(e) => setMaxPlayers(e.target.value)} onFocus={(e) => e.target.select()} placeholder="No cap" />
+          </div>
+
+          <div className="sm:col-span-2 border-t border-border pt-4">
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input type="checkbox" checked={doubleXp} onChange={(e) => setDoubleXp(e.target.checked)} className="h-4 w-4 accent-[color:var(--color-accent)]" />
+              <span className="text-sm font-semibold text-text">Double XP event</span>
+            </label>
+            <p className="mt-1 text-[0.65rem] text-text-subtle">All XP earned in this game is doubled. Works for open or private games.</p>
           </div>
 
           {!isPrivate && (
