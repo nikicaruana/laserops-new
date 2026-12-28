@@ -212,7 +212,7 @@ export default async function AdminMatchesPage({
                       {m.xp_distributed_at ? "✓ XP" : "XP pending"}
                     </span>
                     <span className={`inline-block rounded px-2 py-0.5 text-[0.55rem] font-bold uppercase tracking-[0.1em] ${m.results_stale_at ? "bg-amber-500/15 text-amber-300" : m.elo_calculated_at ? "bg-accent/15 text-accent" : "bg-bg text-text-subtle"}`}>
-                      {m.results_stale_at ? "⟳ ELO stale" : m.elo_calculated_at ? "✓ ELO" : "ELO pending"}
+                      {m.results_stale_at ? "⟳ Line-up changed" : m.elo_calculated_at ? "✓ ELO" : "ELO pending"}
                     </span>
                   </div>
                 </Link>
@@ -263,11 +263,11 @@ export default async function AdminMatchesPage({
                         {m.xp_distributed_at ? "✓ XP" : "XP pending"}
                       </span>
                       <span className={`block ${m.results_stale_at ? "text-amber-300" : m.elo_calculated_at ? "text-accent" : "text-text-subtle"}`}>
-                        {m.results_stale_at ? "⟳ ELO stale" : m.elo_calculated_at ? "✓ ELO" : "ELO pending"}
+                        {m.results_stale_at ? "⟳ Line-up changed" : m.elo_calculated_at ? "✓ ELO" : "ELO pending"}
                       </span>
                       {m.results_stale_at && (
                         <span className="mt-0.5 inline-block bg-amber-500/15 px-1.5 py-0.5 text-[0.55rem] font-bold uppercase tracking-[0.1em] text-amber-300">
-                          Recompute
+                          Re-publish
                         </span>
                       )}
                     </td>

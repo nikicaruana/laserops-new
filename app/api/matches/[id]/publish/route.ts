@@ -197,6 +197,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     offline_round_count: offlineRoundCount,
     played_on: playedOn,
     xp_distributed_at: now,
+    results_stale_at: null, // re-scored from the current line-up: the only place the alert clears
   }).eq("id", id);
   if (mErr) return NextResponse.json({ error: `Match stamp failed: ${mErr.message}` }, { status: 500 });
 

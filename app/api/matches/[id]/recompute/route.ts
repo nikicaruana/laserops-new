@@ -2,8 +2,8 @@
  * app/api/matches/[id]/recompute/route.ts
  * --------------------------------------------------------------------
  * Recompute XP / level / Elo from the triggered match onward (everything before
- * it is unchanged) and rebuild the lifetime read-models, then clear the "results
- * out of date" flag. Admin + 2FA.
+ * it is unchanged) and rebuild the lifetime read-models. Does not re-score, so a
+ * "line-up changed" alert stays until the match is re-published. Admin + 2FA.
  */
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";

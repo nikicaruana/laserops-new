@@ -85,8 +85,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // The identity/gun change is applied immediately. XP/level/Elo + lifetime are
   // NOT recomputed here: changing the roster changes Elo for everyone in the
   // match (and, via each account's chain, other matches), so the match_participants
-  // change trips the results-stale flag (trigger) and the admin recomputes when
-  // ready. That keeps a batch of edits to one recompute.
+  // change trips the results-stale flag (trigger) and the admin re-publishes when
+  // ready. That keeps a batch of edits to one re-publish.
   const resolved = roster(headset);
   return NextResponse.json({ ok: true, nickname: resolved.nickname, gun: resolved.gun, staleFlagged: true });
 }

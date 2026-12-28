@@ -159,14 +159,15 @@ export async function recomputeProgression(client: SupabaseClient, fromMatchId?:
   }
 
   // Stamp every match whose Elo we just (re)computed so the Match Manager shows
-  // "Elo calculated" instead of "pending", and clear any stale flag (the results
-  // are now current). Covers the published/edited match AND all later matches
-  // whose ratings shifted. matches_admin_all RLS lets the admin session do this.
+  // "Elo calculated" instead of "pending". Covers the published/edited match AND
+  // all later matches whose ratings shifted. Deliberately leaves results_stale_at
+  // alone: a replay does not re-score a changed line-up, so only re-publishing
+  // that match (publish route) may clear its alert. matches_admin_all RLS lets the admin session do this.
   const processedIds = matches.slice(startIndex).map((m) => m.id);
   if (processedIds.length) {
     const { error: stampErr } = await client
       .from("matches")
-      .update({ elo_calculated_at: new Date().toISOString(), results_stale_at: null })
+      .update({ elo_calculated_at: new Date().toISOString() })
       .in("id", processedIds);
     if (stampErr) throw new Error(`elo_calculated_at stamp failed: ${stampErr.message}`);
   }
