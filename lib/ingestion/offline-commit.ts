@@ -204,6 +204,8 @@ export function computeOfflineMatchCommit(
       score_rank: rankOf(scores, s.score), kills_rank: rankOf(kills, s.frags), deaths_rank: rankOf(deathsArr, s.deaths, false),
       kd_rank: rankOf(kds, s.kd), accuracy_rank: rankOf(accs, s.accuracy), damage_rank: rankOf(dmgs, s.damage),
       was_winner: isWinner, rounds_won: roundsWonByTeam[s.team] ?? 0, rounds_lost: Math.max(0, roundsPlayedFor(s.team) - (roundsWonByTeam[s.team] ?? 0)), rounds_played: roundsPlayedFor(s.team), rounds_won_present: roundsWonByTeam[s.team] ?? 0, online_rounds_played: 0,
+      // Offline exports carry no per-round attendance, so late joins are unknown.
+      joined_late: false, match_result_void: false,
       team_score: teamScore[s.team] ?? 0, opponent_team_score: oppTeam ? teamScore[oppTeam] ?? 0 : 0,
       xp_from_points: xpb.xpFromPoints, xp_from_wins: xpb.xpFromWins, xp_from_accolades: xpb.xpFromAccolades, xp_total: xpb.xpTotal,
       // Offline: no event timeline -> no streaks, nemesis, kill lists.

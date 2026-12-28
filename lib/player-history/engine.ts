@@ -45,6 +45,8 @@ export type PlayerMatch = {
   gunUsedImage: string;
   teamColor: string;
   isWinner: boolean;
+  /** Joined after the match was already decided: no match win or loss. */
+  resultVoid?: boolean;
   roundsWon: number;
   roundsLost: number;
   // Objective play (from ingestion; optional until the ingestion commit

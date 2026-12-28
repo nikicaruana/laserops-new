@@ -47,6 +47,12 @@ export type PlayerReport = {
   roundsPlayed: number;
   roundsWonPresent: number;
   onlineRoundsPlayed: number;
+  /** Rounds played that count toward the series (excludes bugged, uncounted rounds). */
+  countedRoundsPlayed?: number;
+  /** Missed their team's opening round(s). Online matches only. */
+  joinedLate?: boolean;
+  /** Joined once the match was already decided: no match win or loss. */
+  matchResultVoid?: boolean;
   holdSeconds: number;
   killScore: number;
   objectiveScore: number;

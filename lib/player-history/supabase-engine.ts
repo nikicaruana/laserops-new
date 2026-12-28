@@ -28,6 +28,7 @@ type AggRow = {
   gun_used: string | null;
   team_colour: string | null;
   was_winner: boolean | null;
+  match_result_void: boolean | null;
   rounds_won: number | null;
   rounds_lost: number | null;
   elo_before: number | null;
@@ -63,7 +64,7 @@ export async function getPlayerHistory(
     supabase
       .from("match_player_aggregate")
       .select(
-        "frags,deaths,shots,damage,score,accuracy,kd,match_rating,match_average_score,score_performance_delta,gun_used,team_colour,was_winner,rounds_won,rounds_lost,elo_before,elo_after,elo_change,xp_total,level_after,nickname,captures,hold_seconds, matches!inner(match_code, played_on, online_round_count)",
+        "frags,deaths,shots,damage,score,accuracy,kd,match_rating,match_average_score,score_performance_delta,gun_used,team_colour,was_winner,match_result_void,rounds_won,rounds_lost,elo_before,elo_after,elo_change,xp_total,level_after,nickname,captures,hold_seconds, matches!inner(match_code, played_on, online_round_count)",
       )
       .eq("account_id", life.account_id),
     supabase.from("guns").select("name, image_url"),
@@ -109,6 +110,7 @@ export async function getPlayerHistory(
       gunUsedImage: r.gun_used ? gunImage.get(r.gun_used) ?? "" : "",
       teamColor: r.team_colour ?? "",
       isWinner: r.was_winner === true,
+      resultVoid: r.match_result_void === true,
       roundsWon: n(r.rounds_won),
       roundsLost: n(r.rounds_lost),
       eloBefore: n(r.elo_before),

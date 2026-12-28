@@ -8,6 +8,7 @@
  *   perfMult  = clamp(size / baseline, Perf_Min, Perf_Max)          // big matches reward form more
  *   E         = 1 / (1 + 10^((oppAvgElo - teamAvgElo) / Divisor))   // expected team result
  *   S         = team round-win share (roundsWon / roundsPlayed)     // actual team result
+ *               (a late joiner uses the share of only the rounds they played)
  *   base      = K_Factor * teamMult * (S - E)
  *   perf      = clamp(Performance_K * perfMult * (score/matchAvg - 1),
  *                     ±(Max_Performance_Adjustment * perfMult))
@@ -67,6 +68,8 @@ export type EloRow = {
   elo: number;
   roundsWon: number;
   roundsLost: number;
+  /** Missed their team's opening round(s): judged on their own rounds only. */
+  joinedLate?: boolean;
 };
 
 /** Compute per-player Elo change for one match. Returns id -> {before, change, after}. */
@@ -82,6 +85,8 @@ export function computeMatchElo(
   const perfMult = params.sizeEnabled ? clamp(size / params.baseline, params.perfMin, params.perfMax) : 1;
   const matchAvg = rows.reduce((s, r) => s + r.score, 0) / size || 0;
 
+  const shareOf = (r: EloRow) => (r.roundsWon + r.roundsLost > 0 ? r.roundsWon / (r.roundsWon + r.roundsLost) : 0.5);
+
   // Per-team average Elo + round-win share.
   const teams = [...new Set(rows.map((r) => r.team))];
   const teamElo = new Map<string, number>();
@@ -89,9 +94,10 @@ export function computeMatchElo(
   for (const t of teams) {
     const tr = rows.filter((r) => r.team === t);
     teamElo.set(t, tr.reduce((s, r) => s + r.elo, 0) / tr.length);
-    const rep = tr[0];
-    const played = rep.roundsWon + rep.roundsLost;
-    teamShare.set(t, played > 0 ? rep.roundsWon / played : 0.5);
+    // The team's record comes from whoever played the most rounds, never just the
+    // first row: a partial player's record is not the team's.
+    const rep = tr.reduce((best, r) => (r.roundsWon + r.roundsLost > best.roundsWon + best.roundsLost ? r : best), tr[0]);
+    teamShare.set(t, shareOf(rep));
   }
   const totalElo = rows.reduce((s, r) => s + r.elo, 0);
 
@@ -100,7 +106,7 @@ export function computeMatchElo(
     const oppCount = size - rows.filter((x) => x.team === r.team).length;
     const oppAvg = oppCount > 0 ? (totalElo - teamAvg * rows.filter((x) => x.team === r.team).length) / oppCount : teamAvg;
     const E = 1 / (1 + Math.pow(10, (oppAvg - teamAvg) / params.divisor));
-    const S = teamShare.get(r.team)!;
+    const S = r.joinedLate ? shareOf(r) : teamShare.get(r.team)!;
     const base = params.kFactor * teamMult * (S - E);
     const perfSignal = matchAvg > 0 ? r.score / matchAvg - 1 : 0;
     const perfCap = params.maxPerfAdj * perfMult;

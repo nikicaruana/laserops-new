@@ -60,6 +60,7 @@ type Entry = {
   kd: number | null;
   accuracy: number | null;
   was_winner: boolean | null;
+  match_result_void: boolean | null;
   xp_total: number | null;
 };
 
@@ -119,7 +120,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
     supabase
       .from("match_player_aggregate")
       .select(
-        "id, nickname, headset_label, team_colour, gun_used, account_id, score, frags, deaths, kd, accuracy, was_winner, xp_total",
+        "id, nickname, headset_label, team_colour, gun_used, account_id, score, frags, deaths, kd, accuracy, was_winner, match_result_void, xp_total",
       )
       .eq("match_id", id)
       .order("score", { ascending: false, nullsFirst: false }),
@@ -809,7 +810,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
                         <tr key={e.id} className="border-b border-border last:border-0 hover:bg-bg-elevated/50">
                           <td className="px-4 py-3">
                             <span className="font-semibold text-text">{e.nickname ?? "–"}</span>
-                            {e.was_winner && <span className="ml-2 text-[0.6rem] font-bold uppercase text-accent">Win</span>}
+                            {e.match_result_void ? <span className="ml-2 text-[0.6rem] font-bold uppercase text-text-muted" title="Joined after the match was decided: no win or loss">No result</span> : e.was_winner && <span className="ml-2 text-[0.6rem] font-bold uppercase text-accent">Win</span>}
                           </td>
                           <td className="px-4 py-3 font-mono text-text-muted">{e.headset_label ?? "–"}</td>
                           <td className="px-4 py-3 text-text-muted">{e.team_colour ?? "–"}</td>

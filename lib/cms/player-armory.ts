@@ -110,6 +110,8 @@ export type PlayerArmoryRow = {
 
   // Per-player stats with this gun
   matchesUsed: number;
+  /** Matches with a win or loss (excludes ones joined after they were decided). */
+  matchesDecided: number;
   killsTotal: number;
   avgKills: number;
   /** Per online round with this gun (from player_gun_stats; 0 if none). */
@@ -207,6 +209,7 @@ export async function fetchPlayerArmory(): Promise<PlayerArmoryRow[]> {
       unlockProgressText: (row.Unlock_Progress_Text ?? "").trim(),
 
       matchesUsed: parseNumericOr(row.Matches_Used, 0),
+      matchesDecided: parseNumericOr(row.Matches_Used, 0),
       killsTotal: parseNumericOr(row.Kills_Total, 0),
       avgKills: parseNumericOr(row.Avg_Kills, 0),
       killsPerRound: 0, // legacy Sheets path has no per-round; merged from gun stats

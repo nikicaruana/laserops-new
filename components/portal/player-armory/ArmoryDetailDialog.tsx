@@ -295,7 +295,7 @@ function ArmoryDialogBody({
                 <DialogStat label="Matches" value={fmtNum(entry.matchesUsed)} />
                 <DialogStat
                   label="Match Win %"
-                  value={fmtRate(entry.winsUsingGun, entry.matchesUsed)}
+                  value={fmtRate(entry.winsUsingGun, entry.matchesDecided)}
                 />
               </StatGroup>
               <StatGroup>

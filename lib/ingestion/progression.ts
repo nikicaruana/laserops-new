@@ -21,6 +21,7 @@ type Agg = {
   id: string; match_id: string; account_id: string | null; headset_label: string | null;
   team_colour: string | null; score: number | null; xp_total: number | null;
   rounds_won: number | null; rounds_lost: number | null; rounds_played: number | null; rounds_won_present: number | null;
+  joined_late: boolean | null;
   was_winner: boolean | null; xp_from_accolades: number | null; xp_multiplier: number | null;
   xp_total_after_match: number | null; elo_after: number | null;
 };
@@ -41,7 +42,7 @@ export async function recomputeProgression(client: SupabaseClient, fromMatchId?:
     client.from("xp_config").select("key, value"),
     client.from("rank_levels").select("level, score_threshold").order("level"),
     selectAll<MatchRow>(client, "matches", "id, played_on, scheduled_at, created_at, sequence_no, is_double_xp, round_count"),
-    selectAll<Agg>(client, "match_player_aggregate", "id, match_id, account_id, headset_label, team_colour, score, xp_total, rounds_won, rounds_lost, rounds_played, rounds_won_present, was_winner, xp_from_accolades, xp_multiplier, xp_total_after_match, elo_after"),
+    selectAll<Agg>(client, "match_player_aggregate", "id, match_id, account_id, headset_label, team_colour, score, xp_total, rounds_won, rounds_lost, rounds_played, rounds_won_present, joined_late, was_winner, xp_from_accolades, xp_multiplier, xp_total_after_match, elo_after"),
     selectAll<AwardRow>(client, "match_awards", "id, match_id, account_id, headset_label, xp_granted"),
   ]);
 
@@ -99,7 +100,7 @@ export async function recomputeProgression(client: SupabaseClient, fromMatchId?:
     const eloRows: EloRow[] = rows.map((a) => ({
       id: a.id, team: a.team_colour ?? "", score: a.score ?? 0,
       elo: a.account_id ? (runningElo.get(a.account_id) ?? params.startElo) : params.startElo,
-      roundsWon: a.rounds_won ?? 0, roundsLost: a.rounds_lost ?? 0,
+      roundsWon: a.rounds_won ?? 0, roundsLost: a.rounds_lost ?? 0, joinedLate: a.joined_late === true,
     }));
     const elo = computeMatchElo(params, eloRows);
     const matchAvg = rows.length ? rows.reduce((s, a) => s + (a.score ?? 0), 0) / rows.length : 0;

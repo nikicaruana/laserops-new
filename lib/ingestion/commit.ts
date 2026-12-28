@@ -29,7 +29,7 @@ export type CommitAggregate = {
   frags: number; deaths: number; hits: number; shots: number; wounds: number; spawn_kills: number; spawn_damage: number; captures: number; hold_seconds: number;
   accuracy: number; kd: number; damage: number; score: number; match_rating: number; match_average_score: number; score_performance_delta: number; xp_multiplier: number;
   score_rank: number; kills_rank: number; deaths_rank: number; kd_rank: number; accuracy_rank: number; damage_rank: number;
-  was_winner: boolean; rounds_won: number; rounds_lost: number; rounds_played: number; rounds_won_present: number; online_rounds_played: number; team_score: number; opponent_team_score: number;
+  was_winner: boolean; rounds_won: number; rounds_lost: number; rounds_played: number; rounds_won_present: number; online_rounds_played: number; joined_late: boolean; match_result_void: boolean; team_score: number; opponent_team_score: number;
   xp_from_points: number; xp_from_wins: number; xp_from_accolades: number; xp_total: number;
   streaks: CommitStreak[]; nemesis: CommitNemesis; killed: CommitTally[]; killed_by: CommitTally[];
 };
@@ -105,6 +105,9 @@ export function computeMatchCommit(
     const idn = identity(p.name);
     const teamRoundsWon = report.roundsWonByTeam[p.team] ?? 0;
     const isWinner = p.team === winner;
+    // Round wins/losses cover only counted rounds the player was actually in.
+    const wonPresent = p.roundsWonPresent ?? teamRoundsWon;
+    const countedPlayed = p.countedRoundsPlayed ?? p.roundsPlayed ?? R;
     const oppTeam = Object.keys(teamScore).find((t) => t !== p.team);
     // Effective XP multiplier: the bigger of the player's personal boost token
     // (double / 1.5x, spent at sign-in) and a match-wide Double XP night (2x).
@@ -124,13 +127,17 @@ export function computeMatchCommit(
       match_rating: avgRatingScore > 0 ? Math.round((ratingScores[i] / avgRatingScore) * 100) / 100 : 0, match_average_score: Math.round(matchAvg), score_performance_delta: Math.round(p.totalScore - matchAvg), xp_multiplier: mult,
       score_rank: rankOf(scores, p.totalScore), kills_rank: rankOf(kills, p.frags), deaths_rank: rankOf(deaths, p.deaths, false),
       kd_rank: rankOf(kds, p.kd), accuracy_rank: rankOf(accs, p.accuracy), damage_rank: rankOf(dmgs, p.damage),
-      // rounds_lost is scoped to rounds the player actually PLAYED (played minus
-      // present wins), not total match rounds. For a normal game where everyone
+      // rounds_won / rounds_lost are scoped to counted rounds the player actually
+      // PLAYED (lost = played minus present wins), not total match rounds. For a normal game where everyone
       // plays every round this equals roundCount - teamRoundsWon (unchanged); it
       // only differs when a team sits rounds out (e.g. a 1v1v1 round robin, or a
       // late joiner), where "total - wins" would wrongly count sat-out rounds as
       // losses and dilute win-rate + Elo round-share.
-      was_winner: isWinner, rounds_won: teamRoundsWon, rounds_lost: Math.max(0, (p.roundsPlayed ?? R) - (p.roundsWonPresent ?? teamRoundsWon)), rounds_played: p.roundsPlayed ?? R, rounds_won_present: p.roundsWonPresent ?? teamRoundsWon, online_rounds_played: p.onlineRoundsPlayed ?? R,
+      // was_winner stays the TEAM result (report + win XP); match_result_void marks
+      // a player who joined after the match was decided, and every win-rate read
+      // model skips those rows. See lib/ingestion/late-join.ts.
+      was_winner: isWinner, rounds_won: wonPresent, rounds_lost: Math.max(0, countedPlayed - wonPresent), rounds_played: p.roundsPlayed ?? R, rounds_won_present: wonPresent, online_rounds_played: p.onlineRoundsPlayed ?? R,
+      joined_late: p.joinedLate ?? false, match_result_void: p.matchResultVoid ?? false,
       team_score: teamScore[p.team] ?? 0, opponent_team_score: oppTeam ? teamScore[oppTeam] ?? 0 : 0,
       xp_from_points: xpPoints, xp_from_wins: xpWins, xp_from_accolades: xpAcc, xp_total: xpb.xpTotal,
       streaks: p.streaks.map((s) => ({ key: s.key, count: s.count, points: s.points })),

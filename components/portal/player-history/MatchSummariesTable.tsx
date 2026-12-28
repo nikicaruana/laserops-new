@@ -105,8 +105,9 @@ export function MatchSummariesTable({ matches, ops, title = "Match Summaries" }:
           return (
             <span
               className={`text-xs font-bold tabular-nums sm:text-sm ${
-                row.isWinner ? "text-green-400" : "text-red-400"
+                row.resultVoid ? "text-text-muted" : row.isWinner ? "text-green-400" : "text-red-400"
               }`}
+              title={row.resultVoid ? "Joined after the match was decided, so it does not count as a win or a loss" : undefined}
             >
               {label}
             </span>

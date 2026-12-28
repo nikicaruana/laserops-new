@@ -17,6 +17,7 @@ import { detectStreaks, STREAK_NAMES, KILL_STREAK_KEYS, detectCrossRoundKillStre
 import { buildKillMatrix } from "../ingestion/kill-matrix";
 import { computeAccolades } from "../ingestion/accolades";
 import { computeGroupValue, type ScoreFormula } from "../scoring/formula";
+import { lateJoinStatus, type LateJoinRound } from "../ingestion/late-join";
 import type { KillMatrix, PairTally, PlayerStreak, PlayerReport, MatchReportV2 } from "./types";
 
 export type { KillMatrix, PairTally, PlayerStreak, PlayerReport, MatchReportV2 } from "./types";
@@ -60,7 +61,7 @@ type Acc = {
   spawnKills: number; spawnDamage: number;
   captures: number; recaptures: number; excluded: number; hold: number;
   streakPoints: number; streaks: Record<string, number>;
-  roundsPlayed: Set<number>; roundsWon: Set<number>; onlineRoundsPlayed: Set<number>;
+  roundsPlayed: Set<number>; roundsWon: Set<number>; onlineRoundsPlayed: Set<number>; countedRounds: Set<number>;
 };
 
 export function buildMatchReportV2(
@@ -122,9 +123,12 @@ export function buildMatchReportV2(
 
   const acc: Record<string, Acc> = {};
   const A = (id: number, name: string, team: string): Acc =>
-    (acc[name] ??= { id, name, team, frags: 0, deaths: 0, hits: 0, shots: 0, wounds: 0, damage: 0, spawnKills: 0, spawnDamage: 0, captures: 0, recaptures: 0, excluded: 0, hold: 0, streakPoints: 0, streaks: {}, roundsPlayed: new Set(), roundsWon: new Set(), onlineRoundsPlayed: new Set() });
+    (acc[name] ??= { id, name, team, frags: 0, deaths: 0, hits: 0, shots: 0, wounds: 0, damage: 0, spawnKills: 0, spawnDamage: 0, captures: 0, recaptures: 0, excluded: 0, hold: 0, streakPoints: 0, streaks: {}, roundsPlayed: new Set(), roundsWon: new Set(), onlineRoundsPlayed: new Set(), countedRounds: new Set() });
 
   const roundsWonByTeam: Record<string, number> = {};
+  // Per-round winners + which rounds each team was in, for late-join detection.
+  const joinRounds: LateJoinRound[] = [];
+  const teamRounds: Record<string, Set<number>> = {};
   const rounds: MatchReportV2["rounds"] = [];
   const teamNames: Record<string, string> = {};
   const teamMembers: Record<string, Set<string>> = {};
@@ -137,6 +141,7 @@ export function buildMatchReportV2(
     // scored round and its winner is not tallied — so the match round count and
     // the series score exclude it.
     const countsAsRound = rawRounds[i].countsAsRound !== false;
+    joinRounds.push({ winnerTeam: winnerTeam ?? null, counts: countsAsRound });
     if (countsAsRound) {
       rounds.push({ index: rounds.length + 1, winnerTeam, allBasesBurned: r.result.all_bases_burned, durationSeconds: r.meta.duration_seconds });
       if (winnerTeam) roundsWonByTeam[winnerTeam] = (roundsWonByTeam[winnerTeam] ?? 0) + 1;
@@ -163,7 +168,7 @@ export function buildMatchReportV2(
     for (const p of r.players) {
       const c = r.final_player_counters[p.in_game_player_id]; if (!c) continue;
       const a = A(p.in_game_player_id, p.name, p.team); a.team = p.team; a.id = p.in_game_player_id;
-      a.roundsPlayed.add(i); a.onlineRoundsPlayed.add(i); if (countsAsRound && winnerTeam && p.team === winnerTeam) a.roundsWon.add(i);
+      a.roundsPlayed.add(i); a.onlineRoundsPlayed.add(i); if (countsAsRound) a.countedRounds.add(i); (teamRounds[p.team] ??= new Set()).add(i); if (countsAsRound && winnerTeam && p.team === winnerTeam) a.roundsWon.add(i);
       a.frags += c.frags; a.deaths += c.deaths; a.hits += c.hits; a.shots += c.shots; a.wounds += c.wounds;
       a.damage += r.damage_dealt[p.in_game_player_id] ?? 0;
     }
@@ -233,7 +238,7 @@ export function buildMatchReportV2(
       const name = m[hb] ?? `Head ${hb}`;
       const a = A(-hb, name, st.team); // existing online player keeps their team
       a.frags += st.frags; a.deaths += st.deaths; a.hits += st.hits; a.shots += st.shots; a.damage += st.damage; a.wounds += st.wounds ?? 0;
-      opts.offline.roundWinners.forEach((w, k) => { a.roundsPlayed.add(offlineBaseIdx + k); if (w && w === st.team) a.roundsWon.add(offlineBaseIdx + k); });
+      opts.offline.roundWinners.forEach((w, k) => { a.roundsPlayed.add(offlineBaseIdx + k); a.countedRounds.add(parsed.length + k); if (w && w === st.team) a.roundsWon.add(offlineBaseIdx + k); });
       (teamMembers[a.team] ??= new Set()).add(name);
     }
     for (const w of opts.offline.roundWinners) {
@@ -276,6 +281,9 @@ export function buildMatchReportV2(
       objectiveScore = Math.ceil(a.captures * capturePoints + a.recaptures * recapturePoints + a.hold * holdPerSecond);
     }
     const streakScore = a.streakPoints;
+    // Hybrids are skipped: the offline export has no per-round attendance, so
+    // who joined when is unknown and everyone keeps the normal match result.
+    const late = opts?.offline ? { joinedLate: false, decidedOnJoin: false } : lateJoinStatus(joinRounds, a.roundsPlayed, teamRounds, a.team);
     // `points` is the value of ONE streak of this kind (per-each); the display
     // multiplies by `count` for the total. Storing a total here and multiplying
     // again in the tile double-counts the count (see StreakTile). Sort by the
@@ -289,6 +297,7 @@ export function buildMatchReportV2(
       accuracy: Math.round(accuracy * 1000) / 1000, shots: a.shots, hits: a.hits, wounds: a.wounds, damage: dmg,
       spawnKills: a.spawnKills, spawnDamage: a.spawnDamage, captures: a.captures, recaptures: a.recaptures, excludedCaptures: a.excluded, holdSeconds: a.hold,
       roundsPlayed: a.roundsPlayed.size, roundsWonPresent: a.roundsWon.size, onlineRoundsPlayed: a.onlineRoundsPlayed.size,
+      countedRoundsPlayed: a.countedRounds.size, joinedLate: late.joinedLate, matchResultVoid: late.decidedOnJoin,
       killScore, objectiveScore, streakScore, totalScore: killScore + objectiveScore + streakScore,
       streaks, accolades: [], killed: pp.killed.map((k) => { const sp = spawnPairs[a.name]?.[k.name]; return sp ? { ...k, spawn: Math.min(sp, k.count) } : k; }), killedBy: pp.killedBy, nemesis: pp.nemesis,
     };

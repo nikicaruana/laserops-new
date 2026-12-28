@@ -260,7 +260,7 @@ function ArmoryDetailBody({ entry, isLocked }: { entry: ArmoryEntry; isLocked: b
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <StatGroup>
               <DetailStat label="Matches" value={fmtNum(entry.matchesUsed)} />
-              <DetailStat label="Match Win %" value={fmtRate(entry.winsUsingGun, entry.matchesUsed)} />
+              <DetailStat label="Match Win %" value={fmtRate(entry.winsUsingGun, entry.matchesDecided)} />
             </StatGroup>
             <StatGroup>
               <DetailStat label="Kills" value={fmtNum(entry.killsTotal)} />

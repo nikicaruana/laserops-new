@@ -63,6 +63,7 @@ export async function getPlayerArmoryRows(
     unlockProgressRemaining: n(r.unlock_progress_remaining as number),
     unlockProgressText: s(r.unlock_progress_text as string),
     matchesUsed: n(r.matches_used as number),
+    matchesDecided: n((r.matches_decided ?? r.matches_used) as number),
     killsTotal: n(r.kills_total as number),
     avgKills: n(r.avg_kills as number),
     killsPerRound: 0,
