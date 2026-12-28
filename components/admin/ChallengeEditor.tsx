@@ -69,6 +69,41 @@ const METRICS_BY_MODE: Record<string, { value: string; label: string }[]> = {
   bounty_kills: [{ value: "Bounty_Points", label: "Bounty points" }],
 };
 
+// Tiebreaks handled by refresh_season_challenge_standings() in the database.
+// Adding one means adding it in both places, or it is ignored. `metrics` are the
+// ranking metrics it would only repeat, so it is hidden for those.
+const TIEBREAKS: { value: string; label: string; metrics?: string[]; seasonOnly?: boolean }[] = [
+  { value: "kd_ratio_descending", label: "Higher K/D" },
+  { value: "round_win_rate_descending", label: "Higher round win rate" },
+  { value: "total_points_descending", label: "More points (match score)", metrics: ["Total_Points"] },
+  { value: "total_kills_descending", label: "More kills", metrics: ["Total_Kills", "PlayerFragsCount"] },
+  { value: "total_damage_descending", label: "More damage", metrics: ["Total_Damage"] },
+  { value: "xp_descending", label: "More XP", metrics: ["XP_Total"] },
+  { value: "rounds_won_descending", label: "More rounds won", metrics: ["Rounds_Won"] },
+  { value: "matches_won_descending", label: "More matches won", metrics: ["Matches_Won"], seasonOnly: true },
+  { value: "captures_descending", label: "More captures (online only)", metrics: ["Captures"] },
+  { value: "capture_time_descending", label: "More capture time (online only)", metrics: ["Capture_Time"] },
+  { value: "deaths_ascending", label: "Fewer deaths" },
+  { value: "games_played_ascending", label: "Fewer games played", metrics: ["Games_Played"], seasonOnly: true },
+];
+
+/** What settles a tie when no tiebreak is picked. */
+const DEFAULT_TIEBREAK: Record<string, string> = {
+  match_top: "Automatic: higher K/D in that match",
+  period_max: "Automatic: higher season total",
+  bounty_kills: "Automatic: higher average points per kill",
+};
+
+function tiebreaksFor(mode: string, metric: string | null) {
+  return TIEBREAKS.filter((t) => {
+    if (mode === "match_top" && t.seasonOnly) return false;
+    // Repeats the metric itself only when the metric is a season total or a
+    // single match; for best month, guns and bounty the season total still helps.
+    const repeats = (mode === "period_summed" || mode === "match_top") && t.metrics?.includes(metric ?? "");
+    return !repeats;
+  });
+}
+
 const BOUNTY_TIERS: { stars: string; label: string; points: number }[] = [
   { stars: "0", label: "Unranked", points: 1 },
   { stars: "2", label: "2 star", points: 2 },
@@ -146,15 +181,27 @@ export function ChallengeEditor({
   // Keep showing an older saved value the engine no longer offers.
   const legacyMetric = f.metric && !metricOptions.some((m) => m.value === f.metric) ? f.metric : null;
 
+  // Drop a picked tiebreak that no longer applies to the new mode or metric.
+  function withRanking(p: ChallengeRecord, mode: string, metric: string | null): ChallengeRecord {
+    const allowed = new Set(tiebreaksFor(mode, metric).map((t) => t.value));
+    const keep = (v: string | null) => (v && allowed.has(v) ? v : "");
+    return { ...p, source_mode: mode, metric, tiebreak_1: keep(p.tiebreak_1), tiebreak_2: keep(p.tiebreak_2) };
+  }
+
   function changeMode(next: string) {
     const options = METRICS_BY_MODE[next] ?? [];
-    setF((p) => ({
-      ...p,
-      source_mode: next,
-      metric: options.some((m) => m.value === p.metric) ? p.metric : options.length === 1 ? options[0].value : "",
-    }));
+    setF((p) => withRanking(p, next, options.some((m) => m.value === p.metric) ? p.metric : options.length === 1 ? options[0].value : ""));
     setSaved(false);
   }
+
+  function changeMetric(next: string) {
+    setF((p) => withRanking(p, p.source_mode ?? "period_summed", next));
+    setSaved(false);
+  }
+
+  const tiebreakOptions = tiebreaksFor(rankMode, f.metric);
+  // Keep showing an older saved value that is no longer offered.
+  const legacyTiebreak = (v: string | null) => (v && !tiebreakOptions.some((t) => t.value === v) ? v : null);
 
   const modeHint = SOURCE_MODES.find((m) => m.value === (f.source_mode ?? "period_summed"))?.hint;
 
@@ -204,7 +251,7 @@ export function ChallengeEditor({
           </div>
           <div>
             <label className={lbl}>Metric</label>
-            <select className={input} value={f.metric ?? ""} onChange={(e) => set("metric", e.target.value)}>
+            <select className={input} value={f.metric ?? ""} onChange={(e) => changeMetric(e.target.value)}>
               <option value="">Pick a metric</option>
               {metricOptions.map((m) => (
                 <option key={m.value} value={m.value}>{m.label}</option>
@@ -230,11 +277,31 @@ export function ChallengeEditor({
           </div>
           <div>
             <label className={lbl}>Tiebreak 1</label>
-            <input className={input} value={f.tiebreak_1 ?? ""} onChange={(e) => set("tiebreak_1", e.target.value)} placeholder="e.g. round_win_rate_descending" />
+            <select className={input} value={f.tiebreak_1 ?? ""} onChange={(e) => {
+                const v = e.target.value;
+                setF((p) => ({ ...p, tiebreak_1: v, tiebreak_2: v === "" || p.tiebreak_2 === v ? "" : p.tiebreak_2 }));
+                setSaved(false);
+              }}>
+              <option value="">{DEFAULT_TIEBREAK[rankMode] ?? "None"}</option>
+              {tiebreakOptions.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+              {legacyTiebreak(f.tiebreak_1) && <option value={f.tiebreak_1 ?? ""}>{f.tiebreak_1} (not supported)</option>}
+            </select>
+            <p className="mt-1 text-[0.65rem] text-text-subtle">
+              Used when players are level. {rankMode === "match_top" ? "Counts that match only." : "Counts the whole season."}
+            </p>
           </div>
           <div>
             <label className={lbl}>Tiebreak 2</label>
-            <input className={input} value={f.tiebreak_2 ?? ""} onChange={(e) => set("tiebreak_2", e.target.value)} />
+            <select className={input} disabled={!f.tiebreak_1} value={f.tiebreak_2 ?? ""} onChange={(e) => set("tiebreak_2", e.target.value)}>
+              <option value="">{DEFAULT_TIEBREAK[rankMode] ?? "None"}</option>
+              {tiebreakOptions.filter((t) => t.value !== f.tiebreak_1).map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+              {legacyTiebreak(f.tiebreak_2) && <option value={f.tiebreak_2 ?? ""}>{f.tiebreak_2} (not supported)</option>}
+            </select>
+            <p className="mt-1 text-[0.65rem] text-text-subtle">Only used if players are still level after tiebreak 1.</p>
           </div>
         </div>
       </fieldset>
