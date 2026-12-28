@@ -37,19 +37,34 @@ const lbl = "mb-1.5 block text-[0.65rem] font-semibold uppercase tracking-[0.12e
 
 const SOURCE_MODES: { value: string; label: string; hint: string }[] = [
   { value: "period_summed", label: "Summed over season", hint: "Sum the metric across the season (e.g. total XP, total round wins)." },
-  { value: "match_top", label: "Best match", hint: "Most kills in a single match." },
+  { value: "period_max", label: "Best month", hint: "Highest single-month total of the metric." },
+  { value: "match_top", label: "Best match", hint: "Best single-match value of the metric. Ties go to the higher K/D in that match." },
   { value: "gun_threshold_count", label: "Guns over threshold", hint: "How many guns reach the kill threshold over the season." },
   { value: "bounty_kills", label: "Bounty kills", hint: "Each kill pays points by the victim's star rating going into that game. Online rounds only." },
 ];
 
-// Only the metrics the standings engine computes for each ranking mode.
+// Every metric here is computed by challenge_metric_value() in the database.
+// Adding one means adding it in both places, or it scores 0.
+const PER_MATCH_METRICS = [
+  { value: "XP_Total", label: "XP" },
+  { value: "Total_Points", label: "Points (match score)" },
+  { value: "Total_Kills", label: "Kills" },
+  { value: "Total_Damage", label: "Damage" },
+  { value: "Rounds_Won", label: "Rounds won" },
+  { value: "Captures", label: "Captures (online rounds only)" },
+  { value: "Capture_Time", label: "Capture time (online rounds only)" },
+];
+const PERIOD_METRICS = [
+  ...PER_MATCH_METRICS,
+  { value: "Matches_Won", label: "Matches won" },
+  { value: "Games_Played", label: "Games played" },
+];
+
 const METRICS_BY_MODE: Record<string, { value: string; label: string }[]> = {
-  period_summed: [
-    { value: "XP_Total", label: "Total XP" },
-    { value: "Rounds_Won", label: "Rounds won" },
-    { value: "Capture_Time", label: "Capture time (online rounds only)" },
-  ],
-  match_top: [{ value: "PlayerFragsCount", label: "Kills" }],
+  period_summed: PERIOD_METRICS,
+  period_max: PERIOD_METRICS,
+  // PlayerFragsCount is the original key for single-match kills (Season 1).
+  match_top: PER_MATCH_METRICS.map((m) => (m.value === "Total_Kills" ? { ...m, value: "PlayerFragsCount" } : m)),
   gun_threshold_count: [{ value: "PlayerFragsCount", label: "Kills" }],
   bounty_kills: [{ value: "Bounty_Points", label: "Bounty points" }],
 };

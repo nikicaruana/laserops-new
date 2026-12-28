@@ -31,7 +31,7 @@ type ChallengeBlockProps = {
 
 export function ChallengeBlock({ challenge, entries, defaultOpen = true }: ChallengeBlockProps) {
   const variant: "xp" | "match_top" | "guns" | "default" =
-    challenge.metric === "XP_Total"
+    challenge.metric === "XP_Total" && challenge.sourceMode !== "match_top"
       ? "xp"
       : challenge.sourceMode === "gun_threshold_count"
         ? "guns"
@@ -122,7 +122,10 @@ function deriveMetricLabel(challenge: Challenge): string {
     case "Total_Points":
       return "Total Points";
     case "PlayerFragsCount":
+    case "Total_Kills":
       return "Kills";
+    case "Total_Damage":
+      return "Damage";
     case "Capture_Time":
       return "Capture Time";
     case "Bounty_Points":
