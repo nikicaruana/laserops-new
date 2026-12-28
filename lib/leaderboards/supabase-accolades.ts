@@ -17,6 +17,7 @@ import type { GameDataRow, GameDataRaw } from "@/lib/game-data/lookup";
 import { ACCOLADE_COLUMN_SUFFIXES } from "@/lib/match-report/engine";
 import { accoladeKey } from "@/lib/cms/accolades";
 import { isUnclaimedNickname } from "@/lib/leaderboards/unclaimed";
+import { selectAll } from "@/lib/supabase/select-all";
 import { FALLBACK_PROFILE_PIC } from "@/lib/leaderboards/period-shared";
 
 // accoladeKey(name) -> the exact Accolade_<suffix> column the aggregator reads.
@@ -34,10 +35,9 @@ type AwardRow = {
 export async function getAccoladeGameRows(
   supabase: SupabaseClient,
 ): Promise<GameDataRow[]> {
-  const [awardsRes, defsRes, matchRes, lifeRes] = await Promise.all([
-    supabase
-      .from("match_awards")
-      .select("account_id, nickname, match_id, accolade_definition_id"),
+  const [awards, defsRes, matchRes, lifeRes] = await Promise.all([
+    // Paged: this table is past PostgREST's silent 1000-row cap.
+    selectAll<AwardRow>(supabase, "match_awards", "id, account_id, nickname, match_id, accolade_definition_id").catch(() => [] as AwardRow[]),
     supabase.from("accolade_definitions").select("id, name"),
     supabase.from("matches").select("id, match_code, played_on"),
     supabase.from("player_stats_lifetime").select("account_id, profile_pic_url"),
@@ -80,7 +80,7 @@ export async function getAccoladeGameRows(
   };
   const buckets = new Map<string, Bucket>();
 
-  for (const a of (awardsRes.data ?? []) as AwardRow[]) {
+  for (const a of awards) {
     const nickname = (a.nickname ?? "").trim();
     if (nickname === "" || isUnclaimedNickname(nickname)) continue; // drop Head NN
     if (!a.match_id) continue;

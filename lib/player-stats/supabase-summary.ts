@@ -17,6 +17,7 @@ import type { PlayerStatsRaw } from "@/lib/player-stats/shared";
 import { DEFAULT_AVATAR_URL } from "@/lib/avatar";
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
+import { selectAll } from "@/lib/supabase/select-all";
 import {
   ACCOLADES,
   accoladeCountCol,
@@ -299,12 +300,13 @@ export async function getPlayerSummaryRow(
 export async function getAllPlayerSummaryRows(
   supabase: SupabaseClient,
 ): Promise<{ rows: PlayerStatsRaw[]; uniqueGunsMap: Record<string, number>; accolades: AdminAccolade[] }> {
-  const [{ data: lifeRows }, { data: ratingRows }, { data: gunRows }, { data: awardRows }, { data: accoladeDefs }, { data: ranks }, { data: allGuns }, { data: modeRow }] =
+  const [{ data: lifeRows }, { data: ratingRows }, { data: gunRows }, awardRows, { data: accoladeDefs }, { data: ranks }, { data: allGuns }, { data: modeRow }] =
     await Promise.all([
       supabase.from("player_stats_lifetime").select(LIFETIME_COLS),
       supabase.from("player_ratings").select(`account_id, ${RATING_COLS}`),
       supabase.from("player_gun_stats").select("account_id, gun_name, rounds, total_kills"),
-      supabase.from("match_awards").select("account_id, accolade_definition_id").not("account_id", "is", null),
+      // Paged: this table is past PostgREST's silent 1000-row cap.
+      selectAll<{ account_id: string | null; accolade_definition_id: string }>(supabase, "match_awards", "id, account_id, accolade_definition_id").catch(() => []),
       supabase.from("accolade_definitions").select("id, name, description, badge_url, xp"),
       supabase.from("rank_levels").select("level, rank_name, badge_url, score_threshold").order("level"),
       supabase.from("guns").select("name, image_url"),
@@ -343,7 +345,8 @@ export async function getAllPlayerSummaryRows(
   // Per-account accolade counts by name.
   const accoladesByAccount = new Map<string, Map<string, number>>();
   const accoladeTotalByAccount = new Map<string, number>();
-  for (const a of (awardRows ?? []) as { account_id: string; accolade_definition_id: string }[]) {
+  for (const a of awardRows) {
+    if (!a.account_id) continue;
     const name = idToName.get(a.accolade_definition_id);
     if (!name) continue;
     const m = accoladesByAccount.get(a.account_id) ?? new Map<string, number>();

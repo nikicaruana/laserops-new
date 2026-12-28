@@ -14,6 +14,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseEloConfig, computeMatchElo, type EloRow } from "@/lib/scoring/elo";
 import { computeMatchXp, parseXpConfig } from "@/lib/scoring/xp";
+import { selectAll } from "@/lib/supabase/select-all";
 
 type Rank = { level: number; threshold: number };
 type Agg = {
@@ -32,14 +33,16 @@ const levelForXp = (ranks: Rank[], xp: number) => {
 };
 const thresholdOf = (ranks: Rank[], level: number) => ranks.find((r) => r.level === level)?.threshold ?? null;
 
+type AwardRow = { match_id: string; account_id: string | null; headset_label: string | null; xp_granted: number | null };
+
 export async function recomputeProgression(client: SupabaseClient, fromMatchId?: string): Promise<{ matches: number; rows: number }> {
-  const [{ data: cfgRows }, { data: xpCfgRows }, { data: rankRows }, { data: matchRows }, { data: aggRows }, { data: awardRows }] = await Promise.all([
+  const [{ data: cfgRows }, { data: xpCfgRows }, { data: rankRows }, matchRows, aggRows, awardRows] = await Promise.all([
     client.from("elo_config").select("key, value"),
     client.from("xp_config").select("key, value"),
     client.from("rank_levels").select("level, score_threshold").order("level"),
-    client.from("matches").select("id, played_on, scheduled_at, created_at, sequence_no, is_double_xp, round_count"),
-    client.from("match_player_aggregate").select("id, match_id, account_id, headset_label, team_colour, score, xp_total, rounds_won, rounds_lost, rounds_played, rounds_won_present, was_winner, xp_from_accolades, xp_multiplier, xp_total_after_match, elo_after"),
-    client.from("match_awards").select("match_id, account_id, headset_label, xp_granted"),
+    selectAll<MatchRow>(client, "matches", "id, played_on, scheduled_at, created_at, sequence_no, is_double_xp, round_count"),
+    selectAll<Agg>(client, "match_player_aggregate", "id, match_id, account_id, headset_label, team_colour, score, xp_total, rounds_won, rounds_lost, rounds_played, rounds_won_present, was_winner, xp_from_accolades, xp_multiplier, xp_total_after_match, elo_after"),
+    selectAll<AwardRow>(client, "match_awards", "id, match_id, account_id, headset_label, xp_granted"),
   ]);
 
   const params = parseEloConfig((cfgRows ?? []) as { key: string; value: string | null }[]);
@@ -53,17 +56,17 @@ export async function recomputeProgression(client: SupabaseClient, fromMatchId?:
   const acctKey = (matchId: string, accountId: string | null, headset: string | null) =>
     accountId ? `${matchId}|${accountId}` : `${matchId}|h:${headset ?? ""}`;
   const awardBase = new Map<string, number>();
-  for (const w of (awardRows ?? []) as { match_id: string; account_id: string | null; headset_label: string | null; xp_granted: number | null }[]) {
+  for (const w of awardRows) {
     const k = acctKey(w.match_id, w.account_id, w.headset_label);
     awardBase.set(k, (awardBase.get(k) ?? 0) + (w.xp_granted ?? 0));
   }
 
   const byMatch = new Map<string, Agg[]>();
-  for (const a of (aggRows ?? []) as Agg[]) (byMatch.get(a.match_id) ?? byMatch.set(a.match_id, []).get(a.match_id)!).push(a);
+  for (const a of aggRows) (byMatch.get(a.match_id) ?? byMatch.set(a.match_id, []).get(a.match_id)!).push(a);
 
   // Only matches that actually have players, in chronological order.
   const sortKey = (m: MatchRow) => (m.played_on || m.scheduled_at?.slice(0, 10) || m.created_at?.slice(0, 10) || "1970-01-01");
-  const matches = ((matchRows ?? []) as MatchRow[])
+  const matches = matchRows
     .filter((m) => byMatch.has(m.id))
     .sort((a, b) => sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : (a.sequence_no ?? 0) - (b.sequence_no ?? 0));
 
