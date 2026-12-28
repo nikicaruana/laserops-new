@@ -168,6 +168,8 @@ type StandingRow = {
   is_prize_winning: boolean | null;
   /** gun_threshold_count: the qualifying gun names, best gun first. */
   metric_detail: string[] | null;
+  /** bounty_kills: kills by victim star rating ("0" = unranked). */
+  metric_breakdown: Record<string, number> | null;
 };
 
 type LifetimeLite = {
@@ -191,7 +193,7 @@ export async function getSeasonChallengeData(
   const [standingsRes, lifetimeRes, ranksRes] = await Promise.all([
     supabase
       .from("season_challenge_standings")
-      .select("challenge_number, account_id, nickname, rank, metric_value, match_code, is_prize_winning, metric_detail")
+      .select("challenge_number, account_id, nickname, rank, metric_value, match_code, is_prize_winning, metric_detail, metric_breakdown")
       .eq("season_number", season.number)
       .order("rank"),
     supabase
@@ -240,6 +242,7 @@ export async function getSeasonChallengeData(
         level,
         metricValue: s.metric_value ?? 0,
         qualifyingGuns: s.metric_detail ?? undefined,
+        killsByRating: s.metric_breakdown ?? undefined,
         matchId: s.match_code ?? undefined,
         isPrizeWinning: rank <= challenge.prizeCutoff,
       };

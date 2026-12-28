@@ -70,6 +70,8 @@ export type ChallengeEntry = {
    * threshold with (the ones the metric count is made of), best gun first.
    */
   qualifyingGuns?: string[];
+  /** For bounty challenges: kills by victim star rating ("0" = unranked). */
+  killsByRating?: Record<string, number>;
   /** Human label for the metric (e.g. "Total XP", "Kills"). Filled by render layer or here from challenge. */
   matchId?: string;
   /**

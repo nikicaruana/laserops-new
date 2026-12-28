@@ -30,14 +30,16 @@ type ChallengeBlockProps = {
 };
 
 export function ChallengeBlock({ challenge, entries, defaultOpen = true }: ChallengeBlockProps) {
-  const variant: "xp" | "match_top" | "guns" | "default" =
+  const variant: "xp" | "match_top" | "guns" | "bounty" | "default" =
     challenge.metric === "XP_Total" && challenge.sourceMode !== "match_top"
       ? "xp"
       : challenge.sourceMode === "gun_threshold_count"
         ? "guns"
         : challenge.sourceMode === "match_top"
           ? "match_top"
-          : "default";
+          : challenge.sourceMode === "bounty_kills"
+            ? "bounty"
+            : "default";
 
   const metricLabel = deriveMetricLabel(challenge);
 
@@ -129,7 +131,7 @@ function deriveMetricLabel(challenge: Challenge): string {
     case "Capture_Time":
       return "Capture Time";
     case "Bounty_Points":
-      return "Bounty";
+      return "Total";
     default:
       return challenge.metric.replace(/_/g, " ");
   }
@@ -150,10 +152,12 @@ function deriveMetricLabel(challenge: Challenge): string {
  * the entire content uses the parent's width because phones never have
  * enough room to need a cap.
  */
-function maxWidthForVariant(variant: "xp" | "match_top" | "guns" | "default"): string {
+function maxWidthForVariant(variant: "xp" | "match_top" | "guns" | "bounty" | "default"): string {
   switch (variant) {
     case "xp":
       return "sm:max-w-3xl"; // 48rem – accommodates 6 columns with breathing room
+    case "bounty":
+      return "sm:max-w-3xl"; // 48rem - five kill columns plus the total
     case "match_top":
       return "sm:max-w-2xl"; // 42rem – 5 columns
     case "guns":

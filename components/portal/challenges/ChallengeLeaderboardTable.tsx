@@ -28,10 +28,21 @@ import { cn } from "@/lib/cn";
  *     rank badge | level | metric
  *   - showMatchIdColumn (match-top challenge): rank | photo | Ops Tag |
  *     match id | metric
+ *   - bounty (Bounty Hunter): rank | photo | Ops Tag | kills on 5, 4, 3, 2
+ *     and 1 star (unranked) players | total points
  *   - default (Round Wins etc.): rank | photo | Ops Tag | metric
  */
 
-type Variant = "xp" | "match_top" | "guns" | "default";
+type Variant = "xp" | "match_top" | "guns" | "bounty" | "default";
+
+/** Bounty columns, best target first. Unranked victims show as 1 star. */
+const BOUNTY_COLUMNS: { key: string; stars: number; label: string }[] = [
+  { key: "5", stars: 5, label: "Kills on 5 star players" },
+  { key: "4", stars: 4, label: "Kills on 4 star players" },
+  { key: "3", stars: 3, label: "Kills on 3 star players" },
+  { key: "2", stars: 2, label: "Kills on 2 star players" },
+  { key: "0", stars: 1, label: "Kills on 1 star (unranked) players" },
+];
 
 type Props = {
   entries: ChallengeEntry[];
@@ -92,7 +103,14 @@ export function ChallengeLeaderboardTable({
         width: "minmax(0, 1fr)",
         widthSm: "minmax(0, 1fr)",
         cell: (row) => (
-          <span className="block text-center text-xs font-semibold leading-tight text-text [overflow-wrap:anywhere] sm:text-base">
+          <span
+            className={cn(
+              "block text-center text-xs font-semibold leading-tight text-text [overflow-wrap:anywhere] sm:text-base",
+              // Seven other columns on a phone: cap the name so long tags wrap
+              // instead of making the whole table scroll sideways.
+              variant === "bounty" && "max-w-[calc(100vw-287px)] sm:max-w-none",
+            )}
+          >
             {row.nickname}
           </span>
         ),
@@ -146,6 +164,30 @@ export function ChallengeLeaderboardTable({
       });
     }
 
+    if (variant === "bounty") {
+      for (const tier of BOUNTY_COLUMNS) {
+        cols.push({
+          key: `kills-${tier.key}`,
+          header: (
+            <span className="whitespace-nowrap tracking-normal" title={tier.label}>
+              <span aria-hidden>{tier.stars}★</span>
+              <span className="sr-only">{tier.label}</span>
+            </span>
+          ),
+          align: "right",
+          sortable: true,
+          numeric: true,
+          accessor: (row) => row.killsByRating?.[tier.key] ?? 0,
+          width: "21px",
+          widthSm: "44px",
+          cell: (row) => {
+            const kills = row.killsByRating?.[tier.key] ?? 0;
+            return <span className={kills > 0 ? "text-text-muted" : "text-text-subtle"}>{kills}</span>;
+          },
+        });
+      }
+    }
+
     if (variant === "guns") {
       // The gun names the player cleared the threshold with, not a bare count.
       cols.push({
@@ -167,9 +209,14 @@ export function ChallengeLeaderboardTable({
         sortable: true,
         numeric: true,
         accessor: (row) => row.metricValue,
-        width: "64px",
-        widthSm: "110px",
-        cell: (row) => formatChallengeValue(metric, row.metricValue),
+        width: variant === "bounty" ? "36px" : "64px",
+        widthSm: variant === "bounty" ? "76px" : "110px",
+        cell: (row) => 
+          variant === "bounty" ? (
+            <span className="font-bold text-accent">{formatChallengeValue(metric, row.metricValue)}</span>
+          ) : (
+            formatChallengeValue(metric, row.metricValue)
+          ),
       });
     }
 
