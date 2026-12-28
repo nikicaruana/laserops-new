@@ -46,6 +46,7 @@ export default async function NewChallengePage({
     top_n: 50,
     prize_cutoff: 2,
     threshold: null,
+    rating_points: null,
   };
 
   return (

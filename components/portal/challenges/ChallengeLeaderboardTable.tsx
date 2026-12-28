@@ -8,6 +8,7 @@ import {
 import { ProfilePicCell } from "@/components/portal/tables/ProfilePicCell";
 import { RankBadgeCell } from "@/components/portal/tables/RankBadgeCell";
 import type { ChallengeEntry } from "@/lib/leaderboards/season-challenges";
+import { formatChallengeValue } from "@/lib/leaderboards/challenge-metrics";
 import { cn } from "@/lib/cn";
 
 /**
@@ -36,6 +37,8 @@ type Props = {
   entries: ChallengeEntry[];
   variant: Variant;
   metricLabel: string;
+  /** Raw metric key, so time metrics render as durations. */
+  metric: string;
   /**
    * Column header for the metric. Some metrics deserve a more
    * descriptive label than the short "metric" word. Defaults to
@@ -48,6 +51,7 @@ export function ChallengeLeaderboardTable({
   entries,
   variant,
   metricLabel,
+  metric,
   metricHeader,
 }: Props) {
   const headerLabel = metricHeader ?? metricLabel;
@@ -165,12 +169,12 @@ export function ChallengeLeaderboardTable({
         accessor: (row) => row.metricValue,
         width: "64px",
         widthSm: "110px",
-        cell: (row) => row.metricValue.toLocaleString("en-US"),
+        cell: (row) => formatChallengeValue(metric, row.metricValue),
       });
     }
 
     return cols;
-  }, [variant, headerLabel]);
+  }, [variant, headerLabel, metric]);
 
   return (
     <LeaderboardTable

@@ -27,6 +27,8 @@ export type ChallengeRecord = {
   top_n: number | null;
   prize_cutoff: number | null;
   threshold: number | null;
+  /** bounty_kills only: points per kill by victim stars ("0" = unranked). */
+  rating_points: Record<string, number> | null;
 };
 
 const input =
@@ -35,11 +37,31 @@ const lbl = "mb-1.5 block text-[0.65rem] font-semibold uppercase tracking-[0.12e
 
 const SOURCE_MODES: { value: string; label: string; hint: string }[] = [
   { value: "period_summed", label: "Summed over season", hint: "Sum the metric across the season (e.g. total XP, total round wins)." },
-  { value: "period_max", label: "Best month", hint: "Highest single-month value of the metric." },
-  { value: "match_top", label: "Best match", hint: "Best single-match value of the metric." },
+  { value: "match_top", label: "Best match", hint: "Most kills in a single match." },
   { value: "gun_threshold_count", label: "Guns over threshold", hint: "How many guns reach the kill threshold over the season." },
+  { value: "bounty_kills", label: "Bounty kills", hint: "Each kill pays points by the victim's star rating going into that game. Online rounds only." },
 ];
-const METRICS = ["XP_Total", "Rounds_Won", "Matches_Won", "Total_Points", "PlayerFragsCount", "Total_Kills", "Total_Damage"];
+
+// Only the metrics the standings engine computes for each ranking mode.
+const METRICS_BY_MODE: Record<string, { value: string; label: string }[]> = {
+  period_summed: [
+    { value: "XP_Total", label: "Total XP" },
+    { value: "Rounds_Won", label: "Rounds won" },
+    { value: "Capture_Time", label: "Capture time (online rounds only)" },
+  ],
+  match_top: [{ value: "PlayerFragsCount", label: "Kills" }],
+  gun_threshold_count: [{ value: "PlayerFragsCount", label: "Kills" }],
+  bounty_kills: [{ value: "Bounty_Points", label: "Bounty points" }],
+};
+
+const BOUNTY_TIERS: { stars: string; label: string; points: number }[] = [
+  { stars: "0", label: "Unranked", points: 1 },
+  { stars: "2", label: "2 star", points: 2 },
+  { stars: "3", label: "3 star", points: 3 },
+  { stars: "4", label: "4 star", points: 4 },
+  { stars: "5", label: "5 star", points: 5 },
+];
+const DEFAULT_RATING_POINTS = Object.fromEntries(BOUNTY_TIERS.map((t) => [t.stars, t.points]));
 
 export function ChallengeEditor({
   challenge,
@@ -67,6 +89,11 @@ export function ChallengeEditor({
     setSaved(false);
     if (f.season_number === null) return setError("Season number is required.");
     if (f.challenge_number === null) return setError("Challenge number is required.");
+    if (!f.metric) return setError("Pick a metric.");
+    const isBounty = f.source_mode === "bounty_kills";
+    const ratingPoints = { ...DEFAULT_RATING_POINTS, ...(f.rating_points ?? {}) };
+    if (isBounty && Object.values(ratingPoints).some((v) => !Number.isFinite(v) || v < 0))
+      return setError("Bounty points must be zero or more.");
     setSaving(true);
     const supabase = createClient();
     const payload = {
@@ -83,6 +110,7 @@ export function ChallengeEditor({
       top_n: f.top_n ?? 50,
       prize_cutoff: f.prize_cutoff ?? 2,
       threshold: f.threshold,
+      rating_points: isBounty ? ratingPoints : null,
     };
     if (isCreate) {
       const { data, error: err } = await supabase.from("challenges").insert(payload).select("id").single();
@@ -96,6 +124,21 @@ export function ChallengeEditor({
     if (err) return setError(err.message || "Couldn't save.");
     setSaved(true);
     router.refresh();
+  }
+
+  const rankMode = f.source_mode ?? "period_summed";
+  const metricOptions = METRICS_BY_MODE[rankMode] ?? [];
+  // Keep showing an older saved value the engine no longer offers.
+  const legacyMetric = f.metric && !metricOptions.some((m) => m.value === f.metric) ? f.metric : null;
+
+  function changeMode(next: string) {
+    const options = METRICS_BY_MODE[next] ?? [];
+    setF((p) => ({
+      ...p,
+      source_mode: next,
+      metric: options.some((m) => m.value === p.metric) ? p.metric : options.length === 1 ? options[0].value : "",
+    }));
+    setSaved(false);
   }
 
   const modeHint = SOURCE_MODES.find((m) => m.value === (f.source_mode ?? "period_summed"))?.hint;
@@ -137,7 +180,7 @@ export function ChallengeEditor({
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className={lbl}>How players are ranked</label>
-            <select className={input} value={f.source_mode ?? "period_summed"} onChange={(e) => set("source_mode", e.target.value)}>
+            <select className={input} value={f.source_mode ?? "period_summed"} onChange={(e) => changeMode(e.target.value)}>
               {SOURCE_MODES.map((m) => (
                 <option key={m.value} value={m.value}>{m.label}</option>
               ))}
@@ -146,10 +189,13 @@ export function ChallengeEditor({
           </div>
           <div>
             <label className={lbl}>Metric</label>
-            <input className={input} list="challenge-metrics" value={f.metric ?? ""} onChange={(e) => set("metric", e.target.value)} placeholder="e.g. XP_Total" />
-            <datalist id="challenge-metrics">
-              {METRICS.map((m) => <option key={m} value={m} />)}
-            </datalist>
+            <select className={input} value={f.metric ?? ""} onChange={(e) => set("metric", e.target.value)}>
+              <option value="">Pick a metric</option>
+              {metricOptions.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+              {legacyMetric && <option value={legacyMetric}>{legacyMetric} (not supported)</option>}
+            </select>
           </div>
           <div>
             <label className={lbl}>Priority</label>
@@ -177,6 +223,31 @@ export function ChallengeEditor({
           </div>
         </div>
       </fieldset>
+
+      {rankMode === "bounty_kills" && (
+        <fieldset className="border border-border bg-bg-elevated px-5 py-5">
+          <legend className="px-2 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-accent">
+            Points per kill
+          </legend>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+            {BOUNTY_TIERS.map((t) => (
+              <div key={t.stars}>
+                <label className={lbl}>{t.label}</label>
+                <input
+                  type="number"
+                  min={0}
+                  className={input}
+                  value={f.rating_points?.[t.stars] ?? t.points}
+                  onChange={(e) => set("rating_points", { ...DEFAULT_RATING_POINTS, ...(f.rating_points ?? {}), [t.stars]: Number(e.target.value) })}
+                />
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[0.65rem] text-text-subtle">
+            Ratings are frozen per game when it goes live. Changing these points re-scores the whole season.
+          </p>
+        </fieldset>
+      )}
 
       {error && <p className="border border-red-800 bg-red-950/40 px-4 py-3 text-sm text-red-400">{error}</p>}
       {saved && <p className="border border-accent bg-bg px-4 py-3 text-sm text-accent">Saved.</p>}

@@ -12,6 +12,7 @@
  *       match_player_aggregate single-game records, joined to the weapon
  *       catalogue)
  */
+import { formatChallengeValue } from "@/lib/leaderboards/challenge-metrics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Weapon } from "@/lib/cms/weapons";
 import type {
@@ -288,7 +289,7 @@ export async function getHallOfFameChampions(
           nickname: e.nickname,
           profilePicUrl: e.profilePicUrl,
           value: e.metricValue,
-          formatted: fmtNumber(e.metricValue),
+          formatted: formatChallengeValue(cd.challenge.metric, e.metricValue),
         })),
       }))
       .sort((a, b) => a.challengeNumber - b.challengeNumber);

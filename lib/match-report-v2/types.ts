@@ -6,7 +6,8 @@
  * JSON, so the display page carries results only (no parser/ingestion).
  */
 
-export type PairTally = { name: string; count: number };
+/** `spawn` = how many of `count` were voided by spawn protection (omitted when 0). */
+export type PairTally = { name: string; count: number; spawn?: number };
 export type Nemesis = { name: string; killsAgainst: number; killsFor: number } | null;
 
 export type KillMatrix = {

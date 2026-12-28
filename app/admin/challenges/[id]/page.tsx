@@ -22,7 +22,7 @@ export default async function EditChallengePage({ params }: { params: Promise<{ 
   const { data: challenge } = await supabase
     .from("challenges")
     .select(
-      "id, season_number, challenge_number, challenge_name, description, prize, priority, source_mode, metric, tiebreak_1, tiebreak_2, top_n, prize_cutoff, threshold",
+      "id, season_number, challenge_number, challenge_name, description, prize, priority, source_mode, metric, tiebreak_1, tiebreak_2, top_n, prize_cutoff, threshold, rating_points",
     )
     .eq("id", id)
     .maybeSingle();

@@ -94,6 +94,7 @@ export function ChallengeBlock({ challenge, entries, defaultOpen = true }: Chall
               entries={entries}
               variant={variant}
               metricLabel={metricLabel}
+              metric={challenge.metric}
             />
           )}
         </div>
@@ -122,6 +123,10 @@ function deriveMetricLabel(challenge: Challenge): string {
       return "Total Points";
     case "PlayerFragsCount":
       return "Kills";
+    case "Capture_Time":
+      return "Capture Time";
+    case "Bounty_Points":
+      return "Bounty";
     default:
       return challenge.metric.replace(/_/g, " ");
   }

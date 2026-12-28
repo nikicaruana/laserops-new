@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cldImage } from "@/lib/cld";
 import { Container } from "@/components/ui/Container";
 import { getCachedSeasonLeaders } from "@/lib/leaderboards/hall-of-fame-cached";
+import { formatChallengeValue } from "@/lib/leaderboards/challenge-metrics";
 import { type ChallengeEntry } from "@/lib/leaderboards/season-challenges";
 import { fetchSiteConfig, configBool, configInt } from "@/lib/cms/site-config";
 import { cn } from "@/lib/cn";
@@ -83,7 +84,7 @@ export async function SeasonLeadersSection() {
               : "lg:grid-cols-[3fr_2fr]",
           )}
         >
-          <LeaderCard entry={leader} metricLabel={metricLabel} />
+          <LeaderCard entry={leader} metricLabel={metricLabel} metric={metric} />
 
           {supporting.length > 0 && (
             // Supporting cards container – single column on mobile (already
@@ -95,7 +96,7 @@ export async function SeasonLeadersSection() {
                 <SupportingCard
                   key={`${entry.rank}-${entry.nickname}`}
                   entry={entry}
-                  metricLabel={metricLabel}
+                  metricLabel={metricLabel} metric={metric}
                 />
               ))}
             </div>
@@ -125,6 +126,7 @@ export async function SeasonLeadersSection() {
 type CardProps = {
   entry: ChallengeEntry;
   metricLabel: string;
+  metric: string;
 };
 
 /**
@@ -135,7 +137,7 @@ type CardProps = {
  *   centered). The photo grows to a larger size since it's the
  *   centerpiece. Yellow corner brackets accent the whole card.
  */
-function LeaderCard({ entry, metricLabel }: CardProps) {
+function LeaderCard({ entry, metricLabel, metric }: CardProps) {
   return (
     <div className="relative h-full border border-accent portal-surface p-5 sm:p-6 lg:p-7">
       {/* Yellow corner accent – sm+ only (too noisy on phones). */}
@@ -191,7 +193,7 @@ function LeaderCard({ entry, metricLabel }: CardProps) {
           <div className="flex flex-col gap-0.5 sm:items-start lg:items-center">
             <span className="text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-text-subtle">{metricLabel}</span>
             <span className="font-mono text-2xl font-bold tabular-nums text-accent sm:text-3xl lg:text-4xl">
-              {entry.metricValue.toLocaleString("en-US")}
+              {formatChallengeValue(metric, entry.metricValue)}
             </span>
           </div>
         </div>
@@ -213,7 +215,7 @@ function LeaderCard({ entry, metricLabel }: CardProps) {
  *   stats, badge below. Same vertical motif as the leader card so they
  *   visually rhyme, just at smaller scale.
  */
-function SupportingCard({ entry, metricLabel }: CardProps) {
+function SupportingCard({ entry, metricLabel, metric }: CardProps) {
   return (
     // h-full lets this card stretch to match the leader card's height
     // on desktop. The two layouts (mobile row, desktop column) are
@@ -240,7 +242,7 @@ function SupportingCard({ entry, metricLabel }: CardProps) {
           <p className="text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-text-subtle">
             {metricLabel}
             <span className="ml-2 font-mono font-bold text-accent">
-              {entry.metricValue.toLocaleString("en-US")}
+              {formatChallengeValue(metric, entry.metricValue)}
             </span>
           </p>
         </div>
@@ -297,7 +299,7 @@ function SupportingCard({ entry, metricLabel }: CardProps) {
               {metricLabel}
             </span>
             <span className="font-mono text-2xl font-bold tabular-nums text-accent">
-              {entry.metricValue.toLocaleString("en-US")}
+              {formatChallengeValue(metric, entry.metricValue)}
             </span>
           </div>
         </div>
@@ -325,6 +327,10 @@ function homepageSubtitleFor(metric: string, count: number): string {
       return `The ${count} players with the most total points currently this season.`;
     case "PlayerFragsCount":
       return `The ${count} players with the most kills in a single match this season.`;
+    case "Capture_Time":
+      return `The ${count} players with the most capture time currently this season.`;
+    case "Bounty_Points":
+      return `The ${count} players with the most bounty points currently this season.`;
     default:
       return "The current top performers this season.";
   }
@@ -342,6 +348,10 @@ function metricLabelFor(metric: string): string {
       return "Total Points";
     case "PlayerFragsCount":
       return "Kills";
+    case "Capture_Time":
+      return "Capture Time";
+    case "Bounty_Points":
+      return "Bounty";
     default:
       return metric.replace(/_/g, " ");
   }

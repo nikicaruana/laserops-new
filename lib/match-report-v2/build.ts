@@ -94,6 +94,8 @@ export function buildMatchReportV2(
   // else the built-in maps. Used for both scoring and the report display.
   const streakPointsOf = (key: string) => opts?.streakConfig?.[key]?.points ?? STREAK_POINTS[key] ?? 0;
   const streakNameOf = (key: string) => opts?.streakConfig?.[key]?.name ?? STREAK_NAMES[key] ?? key;
+  // killer -> victim -> kills voided by spawn protection (still in the kill matrix).
+  const spawnPairs: Record<string, Record<string, number>> = {};
   const parsed: Round[] = rawRounds.map((r) => parseRound(r.raw, { spawnWindowSeconds }));
   if (opts?.excludeHeadbands?.length) {
     const ex = new Set(opts.excludeHeadbands);
@@ -165,7 +167,7 @@ export function buildMatchReportV2(
       a.frags += c.frags; a.deaths += c.deaths; a.hits += c.hits; a.shots += c.shots; a.wounds += c.wounds;
       a.damage += r.damage_dealt[p.in_game_player_id] ?? 0;
     }
-    for (const k of r.events.kills) { const t = ep(k.time); const rs = lastRes(k.victim_id, t); if (rs != null && t - rs <= spawnWindowSeconds) { const nm = nameOf[k.actor_id]; if (nm) A(k.actor_id, nm, "").spawnKills++; } }
+    for (const k of r.events.kills) { const t = ep(k.time); const rs = lastRes(k.victim_id, t); if (rs != null && t - rs <= spawnWindowSeconds) { const nm = nameOf[k.actor_id]; if (nm) { A(k.actor_id, nm, "").spawnKills++; const vn = nameOf[k.victim_id]; if (vn) { const row = (spawnPairs[nm] ??= {}); row[vn] = (row[vn] ?? 0) + 1; } } } }
     for (const dm of r.events.damage) { if (dm.damage <= 0) continue; const t = ep(dm.time); const rs = lastRes(dm.victim_id, t); if (rs != null && t - rs <= spawnWindowSeconds) { const nm = nameOf[dm.actor_id]; if (nm) A(dm.actor_id, nm, "").spawnDamage += dm.damage; } }
 
     // Effective captures/hold with admin resolutions applied (assign + even
@@ -288,7 +290,7 @@ export function buildMatchReportV2(
       spawnKills: a.spawnKills, spawnDamage: a.spawnDamage, captures: a.captures, recaptures: a.recaptures, excludedCaptures: a.excluded, holdSeconds: a.hold,
       roundsPlayed: a.roundsPlayed.size, roundsWonPresent: a.roundsWon.size, onlineRoundsPlayed: a.onlineRoundsPlayed.size,
       killScore, objectiveScore, streakScore, totalScore: killScore + objectiveScore + streakScore,
-      streaks, accolades: [], killed: pp.killed, killedBy: pp.killedBy, nemesis: pp.nemesis,
+      streaks, accolades: [], killed: pp.killed.map((k) => { const sp = spawnPairs[a.name]?.[k.name]; return sp ? { ...k, spawn: Math.min(sp, k.count) } : k; }), killedBy: pp.killedBy, nemesis: pp.nemesis,
     };
   }).sort((a, b) => b.totalScore - a.totalScore);
 

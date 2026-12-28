@@ -21,7 +21,8 @@ export type CommitStreak = { key: string; count: number; points: number };
 // `headband` is the raw headset label; the post-publish edit step re-resolves
 // `nickname` from it when an opponent's identity changes.
 export type CommitNemesis = { headband: string; nickname: string; profilePicUrl: string | null; level: number; killsFor: number; killsAgainst: number } | null;
-export type CommitTally = { headband: string; nickname: string; count: number };
+// `spawn` = kills inside `count` voided by spawn protection (Bounty Hunter skips them).
+export type CommitTally = { headband: string; nickname: string; count: number; spawn?: number };
 
 export type CommitAggregate = {
   account_id: string | null; nickname: string; headset_label: string; team_colour: string; profile_pic_url: string | null; gun_used: string | null;
@@ -134,7 +135,7 @@ export function computeMatchCommit(
       xp_from_points: xpPoints, xp_from_wins: xpWins, xp_from_accolades: xpAcc, xp_total: xpb.xpTotal,
       streaks: p.streaks.map((s) => ({ key: s.key, count: s.count, points: s.points })),
       nemesis,
-      killed: p.killed.map((k) => ({ headband: k.name, nickname: nameFor(k.name), count: k.count })),
+      killed: p.killed.map((k) => ({ headband: k.name, nickname: nameFor(k.name), count: k.count, ...(k.spawn ? { spawn: k.spawn } : {}) })),
       killed_by: p.killedBy.map((k) => ({ headband: k.name, nickname: nameFor(k.name), count: k.count })),
     };
   });

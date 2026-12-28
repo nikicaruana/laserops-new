@@ -24,6 +24,7 @@ import {
 } from "@/lib/leaderboards/supabase-hall-of-fame";
 import { getPeriodRowsFromSupabase } from "@/lib/leaderboards/supabase-period";
 import { getXpLevelsFromSupabase } from "@/lib/leaderboards/supabase-xp-levels";
+import { formatChallengeValue } from "@/lib/leaderboards/challenge-metrics";
 import { getActiveSeason } from "@/lib/cms/seasons";
 import {
   getSeasonsFromSupabase,
@@ -122,9 +123,6 @@ export type CurrentSeasonChallengeLeaders = {
 function humanizeMetric(metric: string): string {
   return metric.replace(/^(Total_|Season_|Max_|LaserOps_|Player)/i, "").replace(/_/g, " ").trim();
 }
-function fmtNum(v: number): string {
-  return Number.isInteger(v) ? v.toLocaleString("en-US") : v.toFixed(2);
-}
 
 /** Current (active) season challenge standings, top 10 per challenge. */
 export const getCachedCurrentSeasonChallenges = unstable_cache(
@@ -143,7 +141,7 @@ export const getCachedCurrentSeasonChallenges = unstable_cache(
         .map((cd) => ({
           name: cd.challenge.name,
           metricLabel: cd.challenge.sourceMode === "gun_threshold_count" ? "guns" : humanizeMetric(cd.challenge.metric),
-          top: cd.entries.slice(0, 10).map((e) => ({ rank: e.rank, nickname: e.nickname, formatted: fmtNum(e.metricValue) })),
+          top: cd.entries.slice(0, 10).map((e) => ({ rank: e.rank, nickname: e.nickname, formatted: formatChallengeValue(cd.challenge.metric, e.metricValue) })),
         })),
     };
   },

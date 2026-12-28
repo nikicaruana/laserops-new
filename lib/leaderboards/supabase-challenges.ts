@@ -115,6 +115,7 @@ const VALID_MODES: ChallengeSourceMode[] = [
   "period_max",
   "match_top",
   "gun_threshold_count",
+  "bounty_kills",
 ];
 
 export async function getChallengesFromSupabase(

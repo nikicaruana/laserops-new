@@ -34,12 +34,15 @@ type ChallengeRaw = Record<string, string> & {
  *   - gun_threshold_count: pull from Game_Data_Lookup_PUBLIC, scope to the
  *     season, sum the metric (e.g. PlayerFragsCount) per player PER GUN,
  *     then rank players by how many distinct guns clear `Threshold`.
+ *   - bounty_kills: Supabase only. Each kill pays points by the victim's star
+ *     rating going into that match (frozen in match_rating_snapshots).
  */
 export type ChallengeSourceMode =
   | "period_summed"
   | "period_max"
   | "match_top"
-  | "gun_threshold_count";
+  | "gun_threshold_count"
+  | "bounty_kills";
 
 /**
  * Typed challenge after parsing.
