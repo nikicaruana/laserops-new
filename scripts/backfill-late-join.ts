@@ -28,6 +28,12 @@ const env: Record<string, string> = {};
 for (const l of readFileSync(".env.local", "utf8").split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, ""); }
 const svc = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 
+// Players who were there from the start but whose headset was not recorded online,
+// so the round files make them look late. Left exactly as published.
+const NOT_LATE = new Set([
+  "LO-2026-29|Jens", // R1 headset (45) ran offline; switched to 40 for R2-5
+]);
+
 type Patch = { joined_late: boolean; match_result_void: boolean; rounds_won: number; rounds_lost: number };
 type Row = any;
 const NEW_COLS = ["joined_late", "match_result_void"];
@@ -104,6 +110,7 @@ async function main() {
         continue;
       }
       checked++;
+      if (NOT_LATE.has(`${m.match_code}|${r.nickname}`)) { notes.push(`${m.match_code} ${r.nickname}: was present, headset not recorded in every round; left as published`); continue; }
       if (c.joined_late || c.match_result_void || c.rounds_won !== r.rounds_won || c.rounds_lost !== r.rounds_lost) {
         patches.set(r.id, { joined_late: c.joined_late, match_result_void: c.match_result_void, rounds_won: c.rounds_won, rounds_lost: c.rounds_lost });
       }
