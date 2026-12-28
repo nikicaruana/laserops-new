@@ -224,6 +224,14 @@ export async function fetchMatchReportSupabase(
     earnedByHeadset.set(key, list);
   }
 
+  // The commit step can't know levels (the XP rollup runs after it), so the stored
+  // nemesis level is a placeholder. Read the opponent's own entry level instead:
+  // by headband (survives ops-tag renames), then by nickname.
+  const levelByHeadset = new Map(rows.filter((r) => r.headset_label).map((r) => [r.headset_label!, n(r.level_before)]));
+  const levelByNickname = new Map(rows.filter((r) => r.nickname).map((r) => [r.nickname!.toLowerCase(), n(r.level_before)]));
+  const nemesisLevel = (nem: NonNullable<StoredNemesis>) =>
+    levelByHeadset.get(nem.headband ?? "") ?? levelByNickname.get(nem.nickname.toLowerCase()) ?? nem.level;
+
   const players: MatchPlayer[] = rows.map((r) => {
     const nickname = r.nickname ?? "";
     // A personal XP-boost token shows only in non-double-XP matches (boosts
@@ -297,7 +305,7 @@ export async function fetchMatchReportSupabase(
         return { key: s.key, name: def?.name ?? s.key, description: def?.description ?? "", badgeUrl: def?.badge_url ?? "", points: s.points, count: s.count };
       }),
       nemesis: r.nemesis
-        ? { nickname: r.nemesis.nickname, profilePicUrl: r.nemesis.profilePicUrl || DEFAULT_AVATAR_URL, level: r.nemesis.level,
+        ? { nickname: r.nemesis.nickname, profilePicUrl: r.nemesis.profilePicUrl || DEFAULT_AVATAR_URL, level: nemesisLevel(r.nemesis),
             killsFor: r.nemesis.killsFor, killsAgainst: r.nemesis.killsAgainst, damageFor: 0, damageAgainst: 0 }
         : null,
       killed: (r.killed ?? []).map((k) => ({ nickname: k.nickname, count: k.count })),
